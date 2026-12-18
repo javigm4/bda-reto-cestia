@@ -1,6 +1,6 @@
 {
-  "worst_payment_method": null,
-  "worst_payment_reason": null,
-  "coupon_exception": null,
-  "coupon_problem_device": null
+  "worst_payment_method": "bizum",
+  "worst_payment_reason": "timeout",
+  "coupon_exception": "KeyError",
+  "coupon_problem_device": "android"
 }

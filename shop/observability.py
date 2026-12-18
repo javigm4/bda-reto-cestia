@@ -18,11 +18,10 @@ SERVICE = "Honeycomb"
 def track(event: str, user_id: str, properties: dict) -> None:
     """Send one event of the user `user_id`, with its properties."""
 
-    payload = {"event": event, "user_id": user_id, **properties}
-    key = os.environ["OBSERVABILITY_KEY"]
-    host = os.environ["OBSERVABILITY_HOST"]
-
     try:
+        payload = {"event": event, "user_id": user_id, **properties}
+        key = os.environ["OBSERVABILITY_KEY"]
+        host = os.environ["OBSERVABILITY_HOST"]
         response = requests.post(
             f"{host}/1/events/cestia",
             headers={"X-Honeycomb-Team": key},   
@@ -38,11 +37,10 @@ def track(event: str, user_id: str, properties: dict) -> None:
 def capture_error(error: Exception, user_id: str, properties: dict) -> None:
     """Send one error (exception) that occurred during a request of the user `user_id`."""
 
-    payload = {"event": "error", "error_type": type(error).__name__, "error_message": str(error), "user_id": user_id, **properties}
-    key = os.environ["OBSERVABILITY_KEY"]
-    host = os.environ["OBSERVABILITY_HOST"]
-
     try:
+        payload = {"event": "error", "error_type": type(error).__name__, "error_message": str(error), "user_id": user_id, **properties}
+        key = os.environ["OBSERVABILITY_KEY"]
+        host = os.environ["OBSERVABILITY_HOST"]
         response = requests.post(
             f"{host}/1/events/cestia",
             headers={"X-Honeycomb-Team": key},   
@@ -51,7 +49,7 @@ def capture_error(error: Exception, user_id: str, properties: dict) -> None:
         )
         print(response.status_code, response.text)
     except Exception as error:
-            print("ERROR: ", error)
+        print("ERROR: ", error)
 
 
 

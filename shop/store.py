@@ -76,7 +76,14 @@ class Shop:
         observability.track("app_opened", customer.id, context(customer))
 
     def view_product(self, customer: Customer, product_id: str) -> Product:
-        return CATALOG[product_id]
+        product = CATALOG[product_id]
+        observability.track("product_viewed", customer.id, {
+            **context(customer),
+            "product_id": product.id,
+            "category": product.category,
+            "price": float(product.price),
+        })
+        return product
 
     def add_to_cart(self, customer: Customer, product_id: str, quantity: int = 1) -> Cart:
         cart = self._cart(customer)
@@ -87,22 +94,50 @@ class Shop:
                 break
         else:
             cart.lines.append(Line(product, quantity))
+        observability.track("product_added", customer.id, {
+            **context(customer),
+            "product_id": product.id,
+            "quantity": quantity,
+            "cart_value": float(cart.subtotal),
+        })
         return cart
 
     def start_checkout(self, customer: Customer) -> Cart:
         cart = self._cart(customer)
         if not cart.lines:
             raise ValueError("The cart is empty.")
+        observability.track("checkout_started", customer.id, {
+            **context(customer),
+            "cart_value": float(cart.subtotal),
+            "items": cart.items,
+        })
         return cart
 
     def apply_coupon(self, customer: Customer, code: str) -> Decimal | None:
         """Give the discount, or None if the coupon is not valid."""
         cart = self._cart(customer)
         try:
-            coupon = COUPONS[code]
+            clean_code = code.strip().upper()
+            if clean_code not in COUPONS:
+                observability.track("coupon_rejected", customer.id, {
+                    **context(customer),
+                    "code": code,
+                }) #tracking a rejected coupon
+                return None
+            coupon = COUPONS[clean_code] 
             cart.discount = (cart.subtotal * coupon.percent / 100).quantize(CENT)
+            observability.track("coupon_applied", customer.id, {
+                **context(customer),
+                "code": coupon.code, # tracking the right coupon
+                "discount": float(cart.discount),
+            })
             return cart.discount
-        except Exception:
+        except Exception as error:
+            observability.capture_error(error, customer.id, context(customer))
+            observability.track("coupon_rejected", customer.id, {
+                **context(customer),
+                "code": code, # tracking exceptions
+            })
             return None
 
     def pay(self, customer: Customer, method: str, card_number: str | None = None) -> Order:
@@ -110,10 +145,20 @@ class Shop:
         try:
             self.provider.charge(customer.id, cart.total, method, card_number)
         except ProviderError as error:
+            observability.track("payment_failed", customer.id, {
+                **context(customer),
+                "method": method,
+                "reason": error.reason,
+            })
             raise PaymentFailed(error.reason) from error
         order = Order(len(self.orders) + 1, customer.id, cart.total, method)
         self.orders.append(order)
         self.carts[customer.id] = Cart()
+        observability.track("payment_succeeded", customer.id, {
+            **context(customer),
+            "method": method,
+            "amount": float(order.amount),
+        })
         return order
 
     def _cart(self, customer: Customer) -> Cart:
