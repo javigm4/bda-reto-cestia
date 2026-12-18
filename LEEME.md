@@ -98,6 +98,25 @@ Si te pierdes, el [README](README.md#extra-challenge--change-of-provider-30-min)
 ## Cierre (10 min, en grupo)
 
 1. ¿Qué problema se ve con los eventos y no con la tabla de pedidos?
+
+[Los pedidos solo muestran a los 56 clientes que compraron. Con los eventos ves a los otros 144: dónde se fueron y por qué. Con eso encontraste dos problemas que la tabla de pedidos no enseña:
+
+Bizum falla en el 43 % de los pagos por timeout.
+Los cupones de Android daban KeyError porque el teclado escribe en minúsculas, y 11 clientes con un cupón válido vieron "no válido". Ese error ni siquiera se registraba, porque el except se lo tragaba.]
+
 2. Compara tu servicio con el de alguien que tenga otro tipo (analítica de producto, logs, eventos). ¿Qué fue fácil? ¿Qué fue difícil? ¿Cuál recomendarías a Cestia y por qué?
+
+[Fácil: no hace falta librería, basta un requests.post con un JSON. Cualquier campo que envías aparece como columna y puedes filtrar y agrupar sin configurar nada. Las alertas son gratis.
+Difícil: no tiene embudos ya hechos como las herramientas de analítica de producto (PostHog, Mixpanel, Amplitude); lo montaste a mano con COUNT_DISTINCT. Tampoco tiene un apartado especial para errores: son un evento más. Además, es una herramienta pensada para ingenieros.
+Recomendación para Cestia: para Dirección, que quiere ver el recorrido del cliente, encaja mejor una de analítica de producto. Para el equipo técnico, que necesita errores y alertas, Honeycomb va muy bien.]
+
+
 3. ¿Qué datos envías a otra empresa? ¿En qué país se guardan? ¿Necesitan los clientes dar su consentimiento?
+
+[ Envías: el id del cliente, su dispositivo, la versión de la app, qué productos mira y compra, importes, método de pago, códigos de cupón y mensajes de error. No envías nombre, email ni tarjeta.
+País: tu cuenta está en la región de EE. UU., no en la de la UE. Eso es una transferencia internacional de datos.
+Consentimiento: el id u0042 sigue siendo un dato personal según el RGPD, porque Cestia puede saber quién es. Para la analítica de comportamiento normalmente hace falta el consentimiento del cliente. Los errores técnicos suelen justificarse como interés legítimo. Además, Cestia necesitaría un contrato de tratamiento de datos con Honeycomb y, mejor, usar la región de la UE.]
+
 4. ¿Qué pasa si tu servicio se cae? ¿Y si envías un millón de eventos al día?
+[Si Honeycomb se cae: la tienda sigue vendiendo, gracias al try/except y al timeout (lo comprueba el test que corta la red). Pero esos eventos se pierden, y cada uno puede retrasar al cliente hasta 2 segundos, porque el envío es al momento.
+Con un millón de eventos al día: enviar uno a uno, a unos 0,3 segundos cada uno, no escala: tu make traffic ya tardaba 4-5 minutos con 1000. Habría que enviarlos en grupos y en segundo plano, y ahí flush sí tendría trabajo. Además, costaría dinero: un millón al día son unos 30 millones al mes, y creo que el plan gratuito de Honeycomb se queda en 20 millones (compruébalo en su página de precios). Una salida sería enviar solo una muestra de los eventos (sampling).]
